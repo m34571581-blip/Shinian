@@ -1,0 +1,11 @@
+export function Plane(){return <svg className="plane" viewBox="0 0 300 115" fill="none" stroke="#443b30" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+<path strokeDasharray="5 6" d="M7 89C48 106 110 82 100 56S55 66 93 81Q135 99 193 52"/>
+<g transform="rotate(-8 220 45)" strokeWidth="2.2"><path fill="#fffaf2" d="M170 31L267 12L226 79L210 55L193 66L196 44Z"/><path fill="#fa7245" d="M196 44L267 12L205 51L193 66Z"/><path d="M206 51L225 78M207 53L206 57M211 56L210 59M201 49L199 53"/></g>
+<path stroke="#fa6739" d="M154 19l2 8 8 2-8 2-2 8-2-8-8-2 8-2zM262 69l1 6 6 1-6 2-1 6-2-6-5-2 5-1zM122 48l2 4m-4-1 6-2M280 39l5-2M275 32l4-4"/>
+</svg>}
+export function Art({i}){return <svg className="art" viewBox="0 0 130 95" stroke="#443e36" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.65" fill="none">{[
+<g key="a"><circle cx="87" cy="32" r="16" fill="#ff8755" stroke="none"/><path d="M4 78Q25 64 44 39L52 33L58 23L68 39L75 44L99 74M8 82L49 78L114 80M74 63L95 46L102 52L125 74M42 42L51 40L54 45L59 37L63 43L68 39M58 24L48 53L35 65M46 50L33 59M49 52L41 64M55 53L49 62M61 36L69 52M97 51L91 63M20 29q5-2 8 2 1-6 7-7M12 39q4-2 7 1l4-4M62 85L98 84M16 76l11-6"/></g>,
+<g key="b" transform="rotate(-9 65 50)"><path fill="#fff6e7" d="M10 40L56 24L70 32L108 24L121 71L70 81L18 74Z"/><path fill="#ff8954" d="M10 39L18 74L70 81L121 71L122 76L70 86L15 78Z"/><path fill="white" d="M70 80Q55 67 24 69L14 32Q45 27 64 41Q78 24 107 22L115 66Q87 65 70 80Z"/><path d="M64 41L70 80M26 40Q42 38 55 45M28 47Q45 45 56 51M32 54L48 56M76 44Q87 36 99 35M77 50Q88 43 101 42M79 56L94 51M55 23L50 13M63 24L65 10M72 24L78 17"/><path fill="#ff7441" d="M90 26L93 49L98 43L103 45L99 24Z"/></g>,
+<g key="c"><path fill="#ffdb96" d="M53 64C54 52 35 47 40 29C48 1 90 9 89 35C89 48 75 53 75 64Z"/><path d="M56 69L74 66M57 74L73 71M59 79L71 76M63 82L68 81M62 64Q48 31 62 43Q79 33 68 64M26 35L14 34M32 16L23 9M97 19L109 12M101 33L115 32M95 51L107 57M31 51L20 58M45 34Q45 23 57 19"/></g>,
+<g key="d"><path fill="#ffe5ca" d="M30 40L94 38Q94 74 71 76L53 76Q32 72 30 40"/><ellipse cx="62" cy="39" rx="32" ry="6" fill="#fff"/><ellipse cx="62" cy="41" rx="26" ry="3" fill="#724329"/><path d="M94 45C122 33 116 67 86 64M43 72C-4 76 26 88 72 85S128 73 86 72M53 27C63 17 43 18 53 7M67 27C82 15 62 16 71 5M39 52L43 62M44 55L47 61"/></g>
+][i%4]}</svg>}
