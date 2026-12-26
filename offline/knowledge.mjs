@@ -267,7 +267,30 @@ function splitIdeas(n,forced){
  idea:{index:i+1,count:parts.length,round:n.turn,context,match}}
  })
 }
+import {semanticNotes,takeaways} from './semantic.mjs'
 export function parseSource(src,mode='auto'){
+ if(mode==='quotes'||mode==='actions'){
+ const actions=mode==='actions'
+ const notes=structural(src,'turn')
+ return notes.flatMap((n,j)=>{
+ if(n.audit?.role==='assistant'||/^\s*(?:助手|AI|assistant|ChatGPT)[:：]/i.test(n.body))return []
+ const list=takeaways(n.body,actions)
+ return list.map((t,i)=>({...n,body:t,prompt:t,title:t.replace(/^(?:我发现|我认为|我觉得|我在想)[，, ]*/,'').slice(0,38)||t,cat:topicOf(t)||undefined,id:undefined,links:[],tags:[actions?'AI 建议':'观点摘录'],group:'quote:'+(n.audit?.id||src.key)+':'+j,turn:i+1,quote:true,original:n.body,review:true,idea:undefined,audit:undefined}))
+ })
+ }
+ const wide=mode==='semantic'
+ const notes=structural(src,wide?'auto':mode)
+ if(mode!=='auto'&&!wide)return notes
+ return notes.flatMap(n=>{
+ if(n.idea||n.backup&&!wide)return [n]
+ if(n.backup&&wide){
+ const parts=splitIdeas(n,false)
+ if(parts.length>1)return parts
+ }
+ return semanticNotes(n,wide).map(x=>x.idea?.semantic?{...x,cat:topicOf(x.prompt)||undefined}:x)
+ })
+}
+function structural(src,mode='auto'){
  const forced=mode==='idea'
  const text=src.text.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').trim()
  const structured=/^<!--\s*BEGIN\s+\d+/mi.test(text)||/\.jsonl?$/i.test(src.name)||/^[\[{]/.test(text)||/^## .+\n\n\d{4}-\d\d-\d\d /.test(text)

@@ -75,7 +75,7 @@ async function importFiles(files){
 function confirmImport(rows,aliases){return run(async()=>{
  const build=data=>{
  const batch=prepareBatch(data,rows,aliases)
- const incoming=batch.map(r=>({...blank,id:r.id,title:r.title.trim()||titleOf(r.body),body:r.body,created:Number.isFinite(new Date(+r.created).getTime())?+r.created:Date.now(),cat:r.cat||classify(r.body,categories),links:r.links,star:!!r.star,tags:Array.isArray(r.tags)?r.tags.map(String):[],source:typeof r.source==='string'?r.source:'',group:typeof r.group==='string'?r.group:'',turn:Number(r.turn)||0,idea:r.idea?.count?{index:Number(r.idea.index),count:Number(r.idea.count),round:Number(r.idea.round),context:String(r.idea.context||''),match:!!r.idea.match}:undefined,audit:r.audit&&typeof r.audit.id==='string'?{id:r.audit.id,at:String(r.audit.at),mode:String(r.audit.mode),author:String(r.audit.author),role:String(r.audit.role),first:String(r.audit.first),last:String(r.audit.last),count:Number(r.audit.count)||1}:undefined}))
+ const incoming=batch.map(r=>({...blank,id:r.id,title:r.title.trim()||titleOf(r.body),body:r.body,created:Number.isFinite(new Date(+r.created).getTime())?+r.created:Date.now(),cat:r.cat||classify(r.body,categories),links:r.links,star:!!r.star,tags:Array.isArray(r.tags)?r.tags.map(String):[],source:typeof r.source==='string'?r.source:'',group:typeof r.group==='string'?r.group:'',turn:Number(r.turn)||0,idea:r.idea?.count?{index:Number(r.idea.index),count:Number(r.idea.count),round:Number(r.idea.round),context:String(r.idea.context||''),match:!!r.idea.match,semantic:!!r.idea.semantic,reason:String(r.idea.reason||''),evidence:String(r.idea.evidence||'')}:undefined,audit:r.audit&&typeof r.audit.id==='string'?{id:r.audit.id,at:String(r.audit.at),mode:String(r.audit.mode),author:String(r.audit.author),role:String(r.audit.role),first:String(r.audit.first),last:String(r.audit.last),count:Number(r.audit.count)||1}:undefined}))
  return incoming
  }
  const incoming=build(data)
@@ -114,6 +114,7 @@ return <div onClick={()=>U('')}>
 {edit&&<div className="overlay"><div className="modal"><div className="row"><small>{day(edit.created)}　{time(edit.created)}</small><div className="grow"/><button onClick={()=>E(null)}><X/></button></div>
 {edit.source&&<small className="source">{edit.source} · 第 {edit.turn} 条{edit.audit?' · 原消息 '+edit.audit.first+'–'+edit.audit.last:''}</small>}<input className="title"  aria-label="灵感标题" value={edit.title} placeholder="留空自动命名" onChange={e=>patch({title:e.target.value})}/>
 {edit.idea&&<div style={{fontSize:13,color:'#96522f',padding:'6px 0'}}>原对话第 {edit.idea.round||1} 轮 · 灵感 {edit.idea.index} / {edit.idea.count}
+ {edit.idea.semantic&&<div style={{marginTop:6}}>主题线索 · {edit.idea.reason}</div>}
  {edit.idea.context&&<details><summary style={{cursor:'pointer'}}>同轮背景与总结</summary><div style={{whiteSpace:'pre-wrap',maxHeight:170,overflow:'auto',lineHeight:1.65}}>{edit.idea.context}</div></details>}</div>}
 <textarea value={edit.body} onChange={e=>patch({body:e.target.value})} onKeyDown={shortcut}/>
 <div className="chips">{edit.tags.map(t=><button key={t} onClick={()=>show('标签')}>#{t}</button>)}</div>

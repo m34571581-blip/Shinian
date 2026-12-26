@@ -5,16 +5,17 @@ import {edges,parseSource,uniqueImports} from './knowledge.mjs'
 export function Importer({data,origin,categories,classify,titleOf,onSave,close,busy,online,initial}){
  const [docs,setDocs]=useState(initial),[mode,modeSet]=useState('auto'),[raw,rawSet]=useState(''),[skip,exclude]=useState(new Set()),[patch,change]=useState({}),[limit,more]=useState(40),[pending,wait]=useState(false),[error,warn]=useState('')
  const pick=useRef()
+ const [onlyReview,filterReview]=useState(false)
  const result=useMemo(()=>{
  const errors=[],items=[]
  let rounds=0,pieces=0,total=0,questions=0,without=0
  for(const src of docs){
  try{
  const out=parseSource(src,mode)
- if(!out.length)errors.push(src.name+' 未找到可用的文本')
+ if(!out.length)errors.push(src.name+(mode==='actions'?' 未找到明确的行动建议。':mode==='quotes'?' 未找到明确表达个人观点的句子，可切换为语义拆分。':' 未找到可用的文本'))
  for(const n of out){
  if(n.idea){pieces++;if(n.idea.index===1)rounds++}
- if(n.audit&&(!n.idea||n.idea.index===1)){total+=n.audit.count;questions+=Number(n.audit.role==='user');without+=Number(n.audit.role==='user'&&n.audit.count===1&&n.audit.mode==='turn')}
+ if(!n.quote&&n.audit&&(!n.idea||n.idea.index===1)){total+=n.audit.count;questions+=Number(n.audit.role==='user');without+=Number(n.audit.role==='user'&&n.audit.count===1&&n.audit.mode==='turn')}
  const prompt=n.prompt||n.body
  const cat=typeof n.cat==='string'&&n.cat||classify(prompt,categories)
  items.push({...n,title:typeof n.title==='string'&&n.title||titleOf(prompt),cat:cat==='未分类'?classify(n.body,categories):cat})
@@ -25,7 +26,7 @@ export function Importer({data,origin,categories,classify,titleOf,onSave,close,b
  },[docs,mode,data])
  const {rows,errors,duplicates,aliases,rounds,pieces,total,questions,without}=result
  const dup=duplicates.length
- function reset(){exclude(new Set());change({});more(40);warn('')}
+ function reset(){filterReview(false);exclude(new Set());change({});more(40);warn('')}
  async function files(list){
  if(!list.length)return
  wait(true)
@@ -34,7 +35,17 @@ export function Importer({data,origin,categories,classify,titleOf,onSave,close,b
  reset();setDocs(pack)
  }catch{warn('文件读取失败，请另存为 UTF-8 文本。')}finally{wait(false)}
  }
- const count=rows.filter((_,i)=>!skip.has(i)).length
+ const selected=i=>!!rows[i].review===skip.has(i)
+ const count=rows.filter((n,i)=>selected(i)&&(patch[i]?.body??n.body).trim()).length
+ const reviews=rows.filter(n=>n.review).length
+ const visibleRows=rows.map((n,i)=>({n,i})).filter(({n})=>!onlyReview||n.review)
+ const hiddenCount=onlyReview?rows.filter((n,i)=>!n.review&&selected(i)).length:0
+ const allChecked=visibleRows.every(({i})=>selected(i))
+ function checkVisible(){
+ const s=new Set(skip)
+ for(const {n,i} of visibleRows){if(!!n.review===!allChecked)s.add(i);else s.delete(i)}
+ exclude(s)
+ }
  return <div className="overlay"><div className="modal imp" role="dialog" aria-label="拆分与导入">
  <div className="row"><h2>{origin?'重新拆分这条灵感':'拆分与导入'}</h2><div className="grow"/><button disabled={busy} onClick={close} aria-label="关闭"><X/></button></div>
  <p>{origin?'拆出的记录会注明来源。原记录保留，确认无误后可自行移入回收站。':online?'文件在浏览器中解析，确认后才将选中内容保存到当前在线账号。':'文件只在本机处理。支持 Markdown、TXT、JSON 和 JSONL。'}</p>
@@ -44,29 +55,38 @@ export function Importer({data,origin,categories,classify,titleOf,onSave,close,b
  {pending&&<p>正在读取…</p>}
  {!!docs.length&&<>
  <div className="source">{docs.map(x=>x.name).join('、')}</div>
- <div className="modes">{[['auto','自动识别'],['idea','按灵感拆分'],['turn','每轮问答'],['message','逐条消息'],['question','只留提问'],['heading','按标题'],['rule','分隔线'],['paragraph','空行'],['bullet','列表项'],['file','整篇']].filter(([k])=>k!=='message'||docs.some(x=>/^<!--\s*BEGIN\s+\d+/mi.test(x.text))).filter(([k])=>!docs.every(x=>/\.jsonl?$/i.test(x.name))||['auto','idea','turn','file','question'].includes(k)).map(([k,label])=><button key={k} className={mode===k?'chosen':''} onClick={()=>{reset();modeSet(k)}}>{label}</button>)}</div>
+ <div className="modes">{[['auto','自动识别'],['semantic','语义拆分'],['quotes','我的观点'],['actions','行动建议'],['idea','按灵感拆分'],['turn','每轮问答'],['message','逐条消息'],['question','只留提问'],['heading','按标题'],['rule','分隔线'],['paragraph','空行'],['bullet','列表项'],['file','整篇']].filter(([k])=>k!=='message'||docs.some(x=>/^<!--\s*BEGIN\s+\d+/mi.test(x.text))).filter(([k])=>!docs.every(x=>/\.jsonl?$/i.test(x.name))||['auto','semantic','quotes','actions','idea','turn','file','question'].includes(k)).map(([k,label])=><button key={k} className={mode===k?'chosen':''} onClick={()=>{reset();modeSet(k)}}>{label}</button>)}</div>
  {total>0&&<p style={{background:'#fff3e9',padding:'9px 12px',borderRadius:10}}>已识别 {total} 条消息 · {questions} 条提问 · {total-questions} 条回复{without>0?' · '+without+' 条未跟随回复':''}。保留原始日期与编号。</p>}
- {rounds>0?<div style={{background:'#fff3e9',color:'#8f401e',padding:'12px 14px',borderRadius:12,fontSize:14,lineHeight:1.7}}>
+ {mode==='semantic'&&<p>没有拆开的原记录也会出现在列表内。<button style={{textDecoration:'underline'}} onClick={()=>exclude(new Set(rows.flatMap((n,i)=>n.review||n.idea?[]:[i])))}>仅勾选已拆分且无需核对的条目</button></p>}
+ {mode==='actions'?<p>仅从标有回复的段落中摘取可尝试的做法，每轮至多三条。默认不勾选，保存后带有「AI 建议」标签。</p>:mode==='quotes'?<p>从提问中的第一人称表达提取原句。逐条勾选后只保存摘录，不附带整轮回答。请核对说话人。</p>:mode==='semantic'||rows.some(n=>n.idea?.semantic)?<div style={{padding:12,background:'#f2f5fc',color:'#385373',borderRadius:12,lineHeight:1.7,fontSize:14}}>
+ <b>本机分析 · {rounds} 轮多主题 · {pieces} 条分拆结果</b>
+ <div>根据话题和共同词语匹配回答。无法明确归属的内容会放入同轮背景，随选中条目保存。切换「每轮问答」可保留原文。</div></div>:rounds>0?<div style={{background:'#fff3e9',color:'#8f401e',padding:'12px 14px',borderRadius:12,fontSize:14,lineHeight:1.7}}>
  <b>{rounds} 轮多主题对话 · 拆出 {pieces} 条灵感</b><br/>展开核对每条问答。总览与总结随各条保存，切换「每轮问答」可保留完整对话。{origin?'原笔记会保留。':''}
- </div>:<p>{mode==='idea'?'未找到可独立配对的多个主题。可以用 Q1、Q2 加冒号标记各段，或按原文导入。':rows.some(n=>n.backup)?'备份默认保留原有边界。选择「按灵感拆分」可重新识别多主题问答。':mode==='auto'?'自动识别问答与同一轮中的多个主题。可切换「按灵感拆分」尝试拆开并列问题。':mode==='turn'?'每轮提问与回答作为一条保存。':'请展开核对内容。修改拆分方式会重置选择和标题。'}</p>}
+ </div>:<p>{mode==='idea'?'未找到可独立配对的多个主题。可以用 Q1、Q2 加冒号标记各段，或按原文导入。':rows.some(n=>n.backup)?'备份默认保留原有边界。选择「按灵感拆分」可重新识别多主题问答。':mode==='auto'?'无编号或回答顺序不一致时，可用「语义拆分」。想单独收藏自己的思考，可用「我的观点」。':mode==='turn'?'每轮提问与回答作为一条保存。':'请展开核对内容。修改拆分方式会重置选择和标题。'}</p>}
  {errors.map((e,i)=><p className="alert" key={i}>{e}</p>)}
- {rows.length<=1&&!dup&&<p className="alert">没有找到多个片段。请检查角色标记，或改用标题、空行等方式。</p>}
+ {mode!=='quotes'&&mode!=='actions'&&mode!=='semantic'&&rows.length<=1&&!dup&&<p className="alert">没有找到多个片段。请检查角色标记，或改用标题、空行等方式。</p>}
  {!!(rows.length+dup)&&<div style={{padding:'12px 14px',borderRadius:12,background:'#eef6f1',color:'#305d50',fontSize:14,lineHeight:1.75}}>
  <strong>{rows.length?'可新增 '+rows.length+' 条':'全部重复，无需导入'} · 已跳过 {dup} 条</strong>
  <div>按完整正文去重，保留已有笔记。标题相同、正文不同的灵感会分别保存。</div>
  {!!dup&&<details><summary style={{cursor:'pointer'}}>{['库中已有','本批重复','回收站已有'].map(k=>k+' '+duplicates.filter(d=>d.reason===k).length).join(' · ')}　查看明细</summary>
  <div style={{maxHeight:144,overflow:'auto'}}>{duplicates.map((d,i)=><div key={i} style={{overflowWrap:'anywhere'}}>{d.reason} · {String(d.title).slice(0,65)}</div>)}</div></details>}
  </div>}
- {!!rows.length&&<div className="row"><strong>待导入</strong><div className="grow"/><button onClick={()=>exclude(new Set(skip.size?[]:rows.map((_,i)=>i)))}>{skip.size?'全选':'取消全选'}</button></div>}
- <div className="previews">{rows.slice(0,limit).map((n,i)=><div key={i} className={'preview '+(skip.has(i)?'skipped':'')}>
- {n.idea&&<small style={{display:'block',color:'#ac5026',marginBottom:7}}>第 {Number(n.idea.round)||1} 轮　·　灵感 {Number(n.idea.index)} / {Number(n.idea.count)}　{n.idea.match?'':'请核对共同提问'}</small>}
- <div className="row"><input type="checkbox" aria-label={'选择第'+(i+1)+'条'} checked={!skip.has(i)} onChange={()=>{const s=new Set(skip);s.has(i)?s.delete(i):s.add(i);exclude(s)}}/>
+ {!!reviews&&<div style={{margin:'10px 0',padding:10,color:'#8a4919',background:'#fff3e4',borderRadius:10,fontSize:14}}>{reviews} 条待核对，默认未勾选。<button style={{textDecoration:'underline'}} onClick={()=>{filterReview(!onlyReview);more(40)}}>{onlyReview?'显示全部':'只看待核对'}</button></div>}
+ {!!hiddenCount&&<div style={{fontSize:14,color:'#914421',marginBottom:10}}>另有 {hiddenCount} 条已选记录被隐藏。<button style={{textDecoration:'underline'}} onClick={()=>{const s=new Set(skip);rows.forEach((n,i)=>{if(!n.review)s.add(i)});exclude(s)}}>取消隐藏项的勾选</button></div>}
+ {!!rows.length&&<div className="row"><strong>待导入</strong><div className="grow"/><button onClick={checkVisible}>{allChecked?'取消全选':'全选当前列表'}</button></div>}
+ <div className="previews">{visibleRows.slice(0,limit).map(({n,i})=><div key={i} className={'preview '+(!selected(i)&&!n.review?'skipped':'')}>
+ {n.idea&&<small style={{display:'block',color:'#ac5026',marginBottom:7}}>第 {Number(n.idea.round)||1} 轮　·　灵感 {Number(n.idea.index)} / {Number(n.idea.count)}　{n.idea.match?'':'请核对配对'}</small>}
+ <div className="row"><input type="checkbox" aria-label={'选择第'+(i+1)+'条'} checked={selected(i)} onChange={()=>{const s=new Set(skip);s.has(i)?s.delete(i):s.add(i);exclude(s)}}/>
  <input className="pt" aria-label={'标题 '+(i+1)} value={patch[i]?.title??n.title} onChange={e=>change({...patch,[i]:{...patch[i],title:e.target.value}})}/>
  <select aria-label={'分类 '+(i+1)} value={patch[i]?.cat??n.cat} onChange={e=>change({...patch,[i]:{...patch[i],cat:e.target.value}})}>{[...new Set([...categories,...rows.map(x=>x.cat)])].map(c=><option key={c}>{c}</option>)}</select></div>
- <details><summary>{n.audit?n.audit.at.slice(0,10)+' · '+n.audit.author+' · '+n.audit.first+'–'+n.audit.last+' · ':n.turn&&'第 '+n.turn+' 条 · '}{n.body.length} 字 · {n.source||'备份'}</summary><div>{n.body}</div></details>
+ {n.idea?.semantic&&<div style={{fontSize:13,lineHeight:1.65,margin:'6px 0',color:'#415450'}}><b>{n.review?'待核对':'主题线索'} · {String(n.idea.reason||'话题变化')}</b><br/>{String(n.idea.evidence||'')}</div>}
+ {n.quote&&<p style={{color:'#86512a'}}>{n.body}</p>}
+ {n.original&&<details><summary>对照原始对话</summary><div>{n.original}</div></details>}
+ {n.idea?.semantic&&<details><summary>修订要保存的正文</summary><textarea style={{minHeight:120,width:'100%',fontSize:14,padding:8}} value={patch[i]?.body??n.body} onChange={e=>change({...patch,[i]:{...patch[i],body:e.target.value}})}/></details>}
+ <details><summary>{n.audit?n.audit.at.slice(0,10)+' · '+n.audit.author+' · '+n.audit.first+'–'+n.audit.last+' · ':n.turn&&'第 '+n.turn+' 条 · '}{n.body.length} 字 · {n.source||'备份'}</summary><div>{patch[i]?.body??n.body}</div></details>
  {n.idea?.context&&<details><summary>查看同轮背景与总结</summary><div>{String(n.idea.context)}</div></details>}</div>)}
- {limit<rows.length&&<button onClick={()=>more(limit+60)}>继续查看余下 {rows.length-limit} 条</button>}</div>
- <div className="row bottom"><small>已选 {count} 条</small><div className="grow"/><button onClick={close} disabled={busy}>取消</button><button className="save" disabled={!count||busy||pending} onClick={()=>onSave(rows.flatMap((n,i)=>skip.has(i)?[]:[{...n,...patch[i]}]),aliases)}>{busy?'保存中…':'仅导入 '+count+' 条新灵感'}</button></div></>}
+ {limit<visibleRows.length&&<button onClick={()=>more(limit+60)}>继续查看余下 {visibleRows.length-limit} 条</button>}</div>
+ <div className="row bottom"><small>已选 {count} 条</small><div className="grow"/><button onClick={close} disabled={busy}>取消</button><button className="save" disabled={!count||busy||pending} onClick={()=>onSave(rows.flatMap((n,i)=>!selected(i)?[]:[{...n,...patch[i],idea:patch[i]?.body!==undefined&&n.idea?{...n.idea,evidence:''}:n.idea}]),aliases)}>{busy?'保存中…':'仅导入 '+count+' 条新灵感'}</button></div></>}
  {error&&<p className="alert">{error}</p>}
  </div></div>
 }
