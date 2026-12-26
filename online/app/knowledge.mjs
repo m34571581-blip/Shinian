@@ -1,3 +1,4 @@
+import {relationRecord} from './history.mjs'
 const roles=/^(?:user|human|you|me|我|用户|提问者|提问|问题|问|Q|你|您|我的提问|我说|你说|您说|You said|prompt|🙋 User|👤 User|用户消息)$/i
 const ai=/^(?:ai|assistant|chatgpt|gpt(?:[-\d.o]+)?|claude|gemini|deepseek|copilot|kimi|豆包|通义千问|助手|回答|答|回复|A|模型|AI助手|AI 回复|🤖 Assistant|🤖 ChatGPT|模型回复|response)(?:\s*(?:说|said|回复|回答))?$/i
 const role=s=>roles.test(s)?'user':ai.test(s)?'assistant':''
@@ -197,7 +198,7 @@ export function prepareBatch(data,items,aliases){
  return {...n,id}
  })
  for(const [id,k] of aliases)if(targets.has(k))ids.set(id,targets.get(k))
- return batch.map(n=>({...n,links:[...new Set((Array.isArray(n.links)?n.links:[]).map(i=>ids.get(i)).filter(i=>i&&i!==n.id))]}))
+ return batch.map(n=>({...n,trace:relationRecord(n,ids),links:[...new Set((Array.isArray(n.links)?n.links:[]).map(i=>ids.get(i)).filter(i=>i&&i!==n.id))]}))
 }
 // Partition only at top-level topic boundaries. Ignore tables, quotes and fenced examples.
 const speakerLine=/^(?:[^\n]{1,60} · \d{4}-\d\d-\d\dT\S+|(?:#{1,6}\s*)?(?:AI|助手|回复|答复|回答|Assistant|ChatGPT|Claude|DeepSeek|豆包)(?=[:：]|\s*$)[:：]?)/im

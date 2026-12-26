@@ -1,6 +1,8 @@
 "use client"
 import {useState as state,useEffect,useRef} from 'react'
 import {FileText,Layers,Star,Workflow,Search,Plus,Hash,Link2,Ellipsis,LayoutGrid,List,ArrowDownWideNarrow,X,ChevronDown,Sparkles,Menu,Trash2,ArchiveRestore,Database,Check,PenLine,CloudCheck,RefreshCw,PanelLeft,Clock3,Tags,Shuffle,SendHorizontal,Download,Upload,FolderPlus,Network,Lightbulb,BookOpen,Leaf,BriefcaseBusiness,Feather,Inbox,Settings2} from 'lucide-react'
+import {Journey} from './Journey'
+import {History} from 'lucide-react'
 import {prepareBatch} from './knowledge.mjs'
 import {Web,Importer} from './Explorer'
 import {useMemo} from 'react'
@@ -64,7 +66,7 @@ for(const x of live.filter(x=>x.links.includes(n.id)&&!n.links.includes(x.id)))a
 await put(n);if(!edit){draftSet(blank);M([]);nav('全部灵感')}E(null);toast(n.example?'示例已更新，仅本次预览有效':'已保存到「'+n.cat+'」')
 })}
 function toggle(n,k){U('');run(async()=>{await put({...n,[k]:!n[k]});if(k==='trash'){E(null);toast(n.trash?'已恢复':'已移入回收站')}})}
-function addCat(){let name=prompt('新分类名称')?.trim();if(!name||categories.includes(name)||['全部灵感','我的收藏','思维导图','知识网络','回收站'].includes(name))return;if(name.length>14)return toast('分类名称限 14 个字');let next=[...custom,name];C(next);localStorage[prefix+'extraCats']=JSON.stringify(next);if(panel==='分类'){patch({cat:name});B('')}else nav(name)}
+function addCat(){let name=prompt('新分类名称')?.trim();if(!name||categories.includes(name)||['全部灵感','我的收藏','思考轨迹','思维导图','知识网络','回收站'].includes(name))return;if(name.length>14)return toast('分类名称限 14 个字');let next=[...custom,name];C(next);localStorage[prefix+'extraCats']=JSON.stringify(next);if(panel==='分类'){patch({cat:name});B('')}else nav(name)}
 let shown=all.filter(n=>(page==='回收站'?n.trash:!n.trash)&&(page==='我的收藏'?n.star:categories.includes(page)?page===n.cat:true)&&[n.body,n.title,n.cat,n.source||'',n.audit?.at||'',n.audit?.author||'',...n.tags,...n.tags.map(t=>'#'+t)].join(' ').toLowerCase().includes(search.trim().toLowerCase())).sort((a,b)=>(asc?1:-1)*(a.created-b.created))
 function badge(c){let i=cats.indexOf(c),Icon=icons[i]||Tags;return <span className="badge" style={{color:colors[i]||'#826452',background:(colors[i]||'#826452')+'14'}}><Icon size={15}/>{c}</span>}
 function item(name,Icon,count){return <button key={name} className={'nav '+(page===name?'on':'')} onClick={()=>nav(name)}>{Icon}<span>{name}</span><small>{count}</small></button>}
@@ -75,13 +77,19 @@ async function importFiles(files){
 function confirmImport(rows,aliases){return run(async()=>{
  const build=data=>{
  const batch=prepareBatch(data,rows,aliases)
- const incoming=batch.map(r=>({...blank,id:r.id,title:r.title.trim()||titleOf(r.body),body:r.body,created:Number.isFinite(new Date(+r.created).getTime())?+r.created:Date.now(),cat:r.cat||classify(r.body,categories),links:r.links,star:!!r.star,tags:Array.isArray(r.tags)?r.tags.map(String):[],source:typeof r.source==='string'?r.source:'',group:typeof r.group==='string'?r.group:'',turn:Number(r.turn)||0,idea:r.idea?.count?{index:Number(r.idea.index),count:Number(r.idea.count),round:Number(r.idea.round),context:String(r.idea.context||''),match:!!r.idea.match,semantic:!!r.idea.semantic,reason:String(r.idea.reason||''),evidence:String(r.idea.evidence||'')}:undefined,audit:r.audit&&typeof r.audit.id==='string'?{id:r.audit.id,at:String(r.audit.at),mode:String(r.audit.mode),author:String(r.audit.author),role:String(r.audit.role),first:String(r.audit.first),last:String(r.audit.last),count:Number(r.audit.count)||1}:undefined}))
+ const incoming=batch.map(r=>({...blank,id:r.id,trace:r.trace,title:r.title.trim()||titleOf(r.body),body:r.body,created:Number.isFinite(new Date(+r.created).getTime())?+r.created:Date.now(),cat:r.cat||classify(r.body,categories),links:r.links,star:!!r.star,tags:Array.isArray(r.tags)?r.tags.map(String):[],source:typeof r.source==='string'?r.source:'',group:typeof r.group==='string'?r.group:'',turn:Number(r.turn)||0,idea:r.idea?.count?{index:Number(r.idea.index),count:Number(r.idea.count),round:Number(r.idea.round),context:String(r.idea.context||''),match:!!r.idea.match,semantic:!!r.idea.semantic,reason:String(r.idea.reason||''),evidence:String(r.idea.evidence||'')}:undefined,audit:r.audit&&typeof r.audit.id==='string'?{id:r.audit.id,at:String(r.audit.at),mode:String(r.audit.mode),author:String(r.audit.author),role:String(r.audit.role),first:String(r.audit.first),last:String(r.audit.last),count:Number(r.audit.count)||1}:undefined}))
  return incoming
  }
  const incoming=build(data)
  if(!incoming.length)return toast('这些记录已经在库中')
  for(const n of incoming)await put(n)
  M([]);nav('知识网络');prepare(null);toast('已将 '+incoming.length+' 条灵感加入知识网络')
+})}
+const journey=page==='思考轨迹'
+function record(base,kind,topic,body,done){return run(async()=>{
+ if(!byId.has(base.id)||base.example)throw Error('原记录不可用')
+ const n={...blank,id:crypto.randomUUID(),body,title:kind+' · '+titleOf(body),cat:base.cat,tags:[...new Set([kind,...base.tags.slice(0,3)])],links:[base.id],created:Date.now(),star:false,trace:{kind,topic,base:base.id}}
+ await put(n);done();toast('已保存复盘并关联原笔记')
 })}
 const graph=page==='知识网络'
 const map=page==='思维导图',trash=page==='回收站'
@@ -91,27 +99,28 @@ function shortcut(e){if((e.ctrlKey||e.metaKey)&&e.key==='Enter'&&!e.nativeEvent.
 return <div onClick={()=>U('')}>
 {side&&<div className="veil" onClick={()=>S(false)}/>}
 <aside inert={!!edit||!!panel} className={side?'shown':''}><div className="brand"><Logo/>拾念<button title="收起侧栏" onClick={()=>S(false)} className="mobile"><X/></button></div>
-{item('全部灵感',<Layers/>,live.length)}{item('我的收藏',<Star/>,live.filter(n=>n.star).length)}{item('知识网络',<Network/>)}{item('思维导图',<Workflow/>)}<button className="nav" onClick={()=>startImport()}><Upload/>拆分与导入</button>
+{item('全部灵感',<Layers/>,live.length)}{item('我的收藏',<Star/>,live.filter(n=>n.star).length)}{item('思考轨迹',<History/>)}{item('知识网络',<Network/>)}{item('思维导图',<Workflow/>)}<button className="nav" onClick={()=>startImport()}><Upload/>拆分与导入</button>
 <div className="sep"/><div className="cap">灵感分类<button title="新建分类" onClick={addCat}><Plus size={17}/></button></div>
 {categories.map((c,i)=>item(c,<b style={{background:colors[i]||'#b99878'}}/>,live.filter(n=>n.cat===c).length))}
 <div className="grow"/><div className="sep"/><button className="nav" onClick={()=>show('数据管理')}><Database/>数据管理</button>{item('回收站',<Trash2/>,data.filter(x=>x.trash).length||'')}
 <div className="identity"><span>{user.name}</span>{user.legacy&&<button disabled={busy} onClick={()=>{if(confirm('切换到拾念账号登录页？请先保存修改。当前浏览器的 ChatGPT 登录状态会保留。')){sessionStorage.snOld='0';location.replace('/?account=login')}}}>切换账号</button>}<button disabled={busy} onClick={logout}>退出登录</button></div>
 <button className="sync" onClick={()=>load(true)}>{ready?<CloudCheck/>:<RefreshCw/>}{ready?'已连接私有云端':'重新连接'}</button>
 </aside>
-<main inert={!!edit||!!panel}><section><header><button className="mobile" onClick={()=>S(true)}><Menu/></button><h1>{page}</h1><span className="count">{shown.length}</span><div className="grow"/><label className="search"><Search size={18}/><input ref={q} placeholder="搜索灵感..." value={search} onChange={e=>{Q(e.target.value);H('')}}/>{search?<button onClick={()=>Q('')}><X size={16}/></button>:<kbd>{mod} K</kbd>}</label></header>
-{!graph&&!map&&!trash&&<div className="composer">{!draft.body&&<Plane/>}<textarea readOnly={busy} ref={input} placeholder="此刻，有什么想法？" value={draft.body} onKeyDown={shortcut} onChange={e=>draftSet({...draft,body:e.target.value})}/>{tools()}</div>}
+<main inert={!!edit||!!panel}><section><header><button className="mobile" onClick={()=>S(true)}><Menu/></button><h1>{page}</h1><span className="count">{shown.length}</span><div className="grow"/><label className="search"><Search size={18}/><input ref={q} placeholder={journey?'搜索个人记录…':'搜索灵感...'} value={search} onChange={e=>{Q(e.target.value);H('')}}/>{search?<button onClick={()=>Q('')}><X size={16}/></button>:<kbd>{mod} K</kbd>}</label></header>
+{!journey&&!graph&&!map&&!trash&&<div className="composer">{!draft.body&&<Plane/>}<textarea readOnly={busy} ref={input} placeholder="此刻，有什么想法？" value={draft.body} onKeyDown={shortcut} onChange={e=>draftSet({...draft,body:e.target.value})}/>{tools()}</div>}
 {demo.length>0&&<div className="demo">正在浏览示例，首次记录后自动隐藏<button onClick={()=>{M([]);localStorage[prefix+'hideExamples']='1'}}>隐藏示例</button></div>}
-{graph?<Web clearSearch={()=>Q('')} {...{live,shown,open,categories,colors,search,root,H}}/>:map?<Mind {...{shown,live,root,H,open,related,fold,J,zoom,Z}}/>:<>
+{journey?<Journey {...{live,open,search,root,H,record,busy,download}} clearSearch={()=>Q('')}/>:graph?<Web clearSearch={()=>Q('')} {...{live,shown,open,categories,colors,search,root,H}}/>:map?<Mind {...{shown,live,root,H,open,related,fold,J,zoom,Z}}/>:<>
 <div className="bar"><strong>{search?'搜索结果':trash?'已删除':'灵感记录'}</strong><div className="grow"/><button title="随机回顾" onClick={random}><Shuffle size={17}/>随机回顾</button><i/><button title="切换时间排序" onClick={()=>A(!asc)}><ArrowDownWideNarrow size={17}/>{asc?'最早优先':'最新优先'}</button><div className="views"><button className={!list?'active':''} onClick={()=>L(false)} title="卡片视图"><LayoutGrid size={16}/></button><button className={list?'active':''} title="列表视图" onClick={()=>L(true)}><List size={18}/></button></div></div>
 <div className={list?'cards list':'cards'}>{shown.map((n,index)=><article key={n.id} tabIndex={0} onKeyDown={e=>{if(e.key==='Enter'&&e.target===e.currentTarget&&!trash)open(n)}} onClick={()=>!trash&&open(n)}>
 <div className="row">{badge(n.cat)}<small>{dateLabel(n.created)} {time(n.created)}</small><div className="grow"/>{trash?<button onClick={()=>toggle(n,'trash')}><ArchiveRestore/>恢复</button>:<><button title={n.star?'取消收藏':'收藏'} onClick={e=>{e.stopPropagation();toggle(n,'star')}}><Star size={18} color={n.star?'#efa62c':undefined} fill={n.star?'#ffbf46':'none'}/></button><button title="更多操作" onClick={e=>{e.stopPropagation();U(popup===n.id?'':n.id)}}><Ellipsis/></button></>}
-{popup===n.id&&<div className="pop" onClick={e=>e.stopPropagation()}><button onClick={()=>open(n)}><PenLine/>编辑与重命名</button>{!n.example&&<button onClick={()=>startImport(n)}><FileText/>重新拆分</button>}<button onClick={()=>{nav('知识网络');H(n.id)}}><Network/>在网络中定位</button><button onClick={()=>{nav('思维导图');H(n.id)}}><Network/>查看关联图</button><button onClick={()=>toggle(n,'trash')}><Trash2/>移入回收站</button></div>}</div>
+{popup===n.id&&<div className="pop" onClick={e=>e.stopPropagation()}><button onClick={()=>open(n)}><PenLine/>编辑与重命名</button>{!n.example&&<button onClick={()=>startImport(n)}><FileText/>重新拆分</button>}<button onClick={()=>{nav('思考轨迹');H(n.id)}}><History/>追溯相关想法</button><button onClick={()=>{nav('知识网络');H(n.id)}}><Network/>在网络中定位</button><button onClick={()=>{nav('思维导图');H(n.id)}}><Network/>查看关联图</button><button onClick={()=>toggle(n,'trash')}><Trash2/>移入回收站</button></div>}</div>
 {!list&&<Art i={n.example?Number(n.id.slice(-1)):Math.max(0,categories.indexOf(n.cat))}/>}<h2>{n.title}</h2><p>{n.body}</p>
 <div className="foot">{n.tags.slice(0,3).map(t=><button key={t} onClick={e=>{e.stopPropagation();Q('#'+t)}}>#{t}</button>)}{related(n).length>0&&<button title="查看关联图" onClick={e=>{e.stopPropagation();nav('思维导图');H(n.id)}}><Link2 size={15}/>{related(n).length}</button>}</div>
 </article>)}</div></>}
-{!graph&&!shown.length&&<div className="empty"><Inbox size={35}/>{search?'没有匹配的灵感':trash?'回收站为空':'这里还没有灵感'}{!search&&!trash&&<button onClick={()=>{nav('全部灵感');setTimeout(()=>input.current?.focus(),50)}}>写下第一条灵感</button>}</div>}
+{!journey&&!graph&&!shown.length&&<div className="empty"><Inbox size={35}/>{search?'没有匹配的灵感':trash?'回收站为空':'这里还没有灵感'}{!search&&!trash&&<button onClick={()=>{nav('全部灵感');setTimeout(()=>input.current?.focus(),50)}}>写下第一条灵感</button>}</div>}
 </section></main>
 {edit&&<div className="overlay"><div className="modal"><div className="row"><small>{day(edit.created)}　{time(edit.created)}</small><div className="grow"/><button onClick={()=>E(null)}><X/></button></div>
+{edit.trace&&<div style={{color:'#285e53',fontSize:14}}>{edit.trace.kind} · {byId.get(edit.trace.base)?.title||'原记录不可用'}</div>}
 {edit.source&&<small className="source">{edit.source} · 第 {edit.turn} 条{edit.audit?' · 原消息 '+edit.audit.first+'–'+edit.audit.last:''}</small>}<input className="title"  aria-label="灵感标题" value={edit.title} placeholder="留空自动命名" onChange={e=>patch({title:e.target.value})}/>
 {edit.idea&&<div style={{fontSize:13,color:'#96522f',padding:'6px 0'}}>原对话第 {edit.idea.round||1} 轮 · 灵感 {edit.idea.index} / {edit.idea.count}
  {edit.idea.semantic&&<div style={{marginTop:6}}>主题线索 · {edit.idea.reason}</div>}
